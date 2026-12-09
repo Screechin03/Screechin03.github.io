@@ -240,23 +240,22 @@ export function Work() {
 export function Contact() {
   return (
     <section className="contact" id="contact">
-      <div className="contact__copy">
-        <p className="mono reveal">(VI) — Get in touch</p>
-        <h2 className="contact__title">
-          <SplitText text="Toss" /> <em className="serif">a</em>
-          <br />
-          <SplitText text="coin." />
-        </h2>
-        <p className="contact__lede reveal">
-          No forms here. Legend says a coin thrown into the Trevi guarantees your return to Rome —
-          throw one here and it guarantees a reply from me. Pick a coin, write your message, and flick it into the water.
-        </p>
-        <CopyEmail email={profile.email} />
-        <div className="socials reveal">
-          {socials.map((s) => (
-            <a key={s.label} href={s.href} target="_blank" rel="noopener noreferrer">{s.label} ↗</a>
-          ))}
-          <a href={profile.cvUrl} download>Résumé ↓</a>
+      <div className="contact__head">
+        <div className="contact__copy">
+          <p className="mono reveal">(VI) — Get in touch</p>
+          <h2 className="contact__title">
+            <SplitText text="Toss" /> <em className="serif">a</em> <SplitText text="coin." />
+          </h2>
+          <p className="contact__lede reveal">No forms — pick a coin, write a note, flick it into the fountain. I reply to every one.</p>
+        </div>
+        <div className="contact__reach">
+          <CopyEmail email={profile.email} />
+          <div className="socials reveal">
+            {socials.map((s) => (
+              <a key={s.label} href={s.href} target="_blank" rel="noopener noreferrer">{s.label} ↗</a>
+            ))}
+            <a href={profile.cvUrl} download>Résumé ↓</a>
+          </div>
         </div>
       </div>
       <FountainLazy />
@@ -268,8 +267,8 @@ export function Footer() {
   return (
     <footer className="footer">
       <span>© MMXXVI {profile.firstName} {profile.lastName}</span>
-      <span>Designed &amp; coded with motion in mind</span>
-      <a href="#top">Back to top ↑</a>
+      <span className="footer__vale"><em>Ave atque vale</em> — thanks for visiting</span>
+      <a href="#top" className="footer__top">Back to top <b aria-hidden="true">↑</b></a>
     </footer>
   );
 }

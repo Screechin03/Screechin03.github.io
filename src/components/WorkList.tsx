@@ -38,11 +38,44 @@ export default function WorkList({ projects }: { projects: Project[] }) {
     };
   }, []);
 
+  // stone tablets tilt toward the cursor; a glint of light follows it across the stone
+  const listRef = useRef<HTMLUListElement>(null);
+  useEffect(() => {
+    const list = listRef.current;
+    if (!list || !matchMedia("(hover: hover) and (pointer: fine)").matches) return;
+    if (matchMedia("(prefers-reduced-motion: reduce)").matches) return;
+    let raf = 0, item: HTMLElement | null = null, nx = 0.5, ny = 0.5;
+    const apply = () => {
+      raf = 0;
+      if (!item) return;
+      item.style.transform = `rotateX(${(0.5 - ny) * 7}deg) rotateY(${(nx - 0.5) * 6}deg) translateZ(0)`;
+      item.style.setProperty("--gx", `${nx * 350}%`);
+    };
+    const onMove = (e: PointerEvent) => {
+      const li = (e.target as HTMLElement).closest<HTMLElement>(".work__item");
+      if (li !== item && item) item.style.transform = "";
+      item = li;
+      if (!li) return;
+      const r = li.getBoundingClientRect();
+      nx = (e.clientX - r.left) / r.width;
+      ny = (e.clientY - r.top) / r.height;
+      if (!raf) raf = requestAnimationFrame(apply);
+    };
+    const onLeave = () => { if (item) item.style.transform = ""; item = null; };
+    list.addEventListener("pointermove", onMove, { passive: true });
+    list.addEventListener("pointerleave", onLeave);
+    return () => {
+      cancelAnimationFrame(raf);
+      list.removeEventListener("pointermove", onMove);
+      list.removeEventListener("pointerleave", onLeave);
+    };
+  }, []);
+
   const shown = last.current;
 
   return (
     <>
-      <ul className="work__list" onMouseLeave={() => setActive(null)}>
+      <ul ref={listRef} className="work__list" onMouseLeave={() => setActive(null)}>
         {projects.map((p, i) => {
           const href = p.repo ?? p.live;
           const inner = (
@@ -61,6 +94,7 @@ export default function WorkList({ projects }: { projects: Project[] }) {
           );
           return (
             <li key={p.title} className="work__item" onMouseEnter={() => setActive(p)}>
+              <span className="work__glint" aria-hidden="true" />
               {href ? (
                 <a className="work__link" href={href} target="_blank" rel="noopener noreferrer" data-cursor={p.repo ? "Code" : "Visit"}>
                   {inner}

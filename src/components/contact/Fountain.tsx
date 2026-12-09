@@ -4,6 +4,7 @@ import { useCallback, useEffect, useRef, useState, type CSSProperties } from "re
 import { coins, profile, type CoinId } from "@/lib/data";
 import { toRoman } from "@/lib/roman";
 import { clamp, lerp } from "@/lib/loaded";
+import { POOL, SCENE, SceneBack, SceneDefs, SceneFront, SceneMiddle } from "./FountainScene";
 
 /**
  * "Ad fontem" — contact by tossing a coin into the Trevi Fountain.
@@ -20,10 +21,10 @@ type Phase = "choose" | "inscribe" | "aim" | "flying" | "granted" | "missed";
 type Delivery = "idle" | "sending" | "delivered" | "fallback";
 type Sunk = { x: number; y: number; metal: string };
 
-const W = 600;
-const H = 560;
-const START = { x: 300, y: 500 };
-const BASIN = { cx: 300, cy: 352, rx: 246, ry: 58 };
+const W = SCENE.W;
+const H = SCENE.H;
+const START = { x: 600, y: 562 };
+const BASIN = POOL;
 const STORAGE_KEY = "trevi-coins";
 const GLYPH: Record<string, string> = { gold: "A", silver: "X", bronze: "I" };
 
@@ -139,14 +140,25 @@ export default function Fountain() {
     }
   }, []);
 
+  /**
+   * Scene → screen mapping. The SVG uses "xMidYMax slice", so on narrow screens (taller
+   * stage) the scene is scaled to the height and cropped at the sides; mirror that here.
+   */
+  const fit = () => {
+    const stage = stageRef.current!;
+    const w = stage.clientWidth, h = stage.clientHeight;
+    const s = Math.max(w / W, h / H);
+    return { s, ox: (w - W * s) / 2, oy: h - H * s };
+  };
+
   /* place the coin (transform only — compositor friendly) */
   const place = useCallback(() => {
     const el = coinRef.current;
     const stage = stageRef.current;
     if (!el || !stage) return;
-    const k = stage.clientWidth / W;
+    const { s, ox, oy } = fit();
     const p = pos.current;
-    el.style.transform = `translate(${p.x * k}px, ${p.y * k}px) translate(-50%, -50%) scale(${p.s}) rotateX(${p.rot}deg)`;
+    el.style.transform = `translate(${ox + p.x * s}px, ${oy + p.y * s}px) translate(-50%, -50%) scale(${p.s}) rotateX(${p.rot}deg)`;
     el.style.opacity = String(p.o);
   }, []);
 
@@ -177,7 +189,8 @@ export default function Fountain() {
 
   const toView = (e: { clientX: number; clientY: number }) => {
     const r = stageRef.current!.getBoundingClientRect();
-    return { x: ((e.clientX - r.left) * W) / r.width, y: ((e.clientY - r.top) * H) / r.height };
+    const { s, ox, oy } = fit();
+    return { x: (e.clientX - r.left - ox) / s, y: (e.clientY - r.top - oy) / s };
   };
 
   const velocity = () => {
@@ -238,7 +251,7 @@ export default function Fountain() {
 
     if (pr.kind === "wall") {
       if (sound) playSound("clink");
-      const target = { x: clamp(pr.land.x, BASIN.cx - 200, BASIN.cx + 200), y: BASIN.cy - 18 };
+      const target = { x: clamp(pr.land.x, BASIN.cx - BASIN.rx + 80, BASIN.cx + BASIN.rx - 80), y: BASIN.cy - 18 };
       const from = { ...pos.current };
       await tween(380, (u) => {
         pos.current.x = lerp(from.x, target.x, u);
@@ -383,7 +396,7 @@ export default function Fountain() {
   return (
     <div className="trevi" data-phase={phase}>
       <div className="trevi__bar">
-        <span className="mono">Trevi Fountain · {sunk.length ? `${sunk.length} coin${sunk.length > 1 ? "s" : ""} in the water` : "no coins yet"}</span>
+        <span className="mono">Fons Romanus · {sunk.length ? `${sunk.length} coin${sunk.length > 1 ? "s" : ""} in the water` : "no coins yet"}</span>
         <button type="button" className="trevi__sound" onClick={() => setSound((s) => !s)} aria-pressed={sound}>
           {sound ? "♪ sound on" : "♪ sound off"}
         </button>
@@ -398,68 +411,10 @@ export default function Fountain() {
       >
         <svg viewBox={`0 0 ${W} ${H}`} className="trevi__svg" preserveAspectRatio="xMidYMax slice" aria-hidden="true">
           <defs>
-            <linearGradient id="tvStone" x1="0" y1="0" x2="0" y2="1">
-              <stop offset="0" stopColor="#f6f1e7" />
-              <stop offset="1" stopColor="#ddd1bc" />
-            </linearGradient>
-            <linearGradient id="tvNiche" x1="0" y1="0" x2="0" y2="1">
-              <stop offset="0" stopColor="#c9bca4" />
-              <stop offset="1" stopColor="#a8987c" />
-            </linearGradient>
-            <radialGradient id="tvWater" cx="50%" cy="40%" r="70%">
-              <stop offset="0" stopColor="#7cc7c4" />
-              <stop offset="0.6" stopColor="#3f9aa0" />
-              <stop offset="1" stopColor="#2a6f78" />
-            </radialGradient>
-            <linearGradient id="tvFall" x1="0" y1="0" x2="0" y2="1">
-              <stop offset="0" stopColor="#d9f1ef" stopOpacity="0.95" />
-              <stop offset="1" stopColor="#7cc7c4" stopOpacity="0.85" />
-            </linearGradient>
-            <pattern id="tvStreaks" width="14" height="40" patternUnits="userSpaceOnUse">
-              <rect width="14" height="40" fill="url(#tvFall)" />
-              <rect x="3" width="2" height="22" fill="#ffffff" opacity="0.7" />
-              <rect x="9" y="18" width="1.5" height="16" fill="#ffffff" opacity="0.55" />
-              <animateTransform attributeName="patternTransform" type="translate" from="0 0" to="0 40" dur="0.9s" repeatCount="indefinite" />
-            </pattern>
-            <clipPath id="tvWaterClip">
-              <ellipse cx={BASIN.cx} cy={BASIN.cy} rx={BASIN.rx} ry={BASIN.ry} />
-            </clipPath>
-            <radialGradient id="tvGold" cx="35%" cy="30%" r="70%">
-              <stop offset="0" stopColor="#fbe7a6" /><stop offset="1" stopColor="#9b6f22" />
-            </radialGradient>
-            <radialGradient id="tvSilver" cx="35%" cy="30%" r="70%">
-              <stop offset="0" stopColor="#ffffff" /><stop offset="1" stopColor="#8c8c8c" />
-            </radialGradient>
-            <radialGradient id="tvBronze" cx="35%" cy="30%" r="70%">
-              <stop offset="0" stopColor="#f0b47a" /><stop offset="1" stopColor="#7a4320" />
-            </radialGradient>
+            <SceneDefs />
           </defs>
-
-          {/* facade */}
-          <rect x="40" y="22" width="520" height="300" fill="url(#tvStone)" />
-          <rect x="30" y="14" width="540" height="18" fill="#e9e0cf" />
-          <rect x="40" y="40" width="520" height="30" fill="#efe7d9" />
-          <text x="300" y="61" textAnchor="middle" className="trevi__inscription">AQVA · VIRGO · {toRoman(new Date().getFullYear())}</text>
-          {[78, 128, 446, 496].map((x) => (
-            <g key={x}>
-              <rect x={x - 4} y="84" width="34" height="12" fill="#e6dcc8" />
-              <rect x={x} y="96" width="26" height="206" fill="url(#tvStone)" />
-              {[5, 10, 15, 20].map((o) => (
-                <line key={o} x1={x + o} y1="98" x2={x + o} y2="300" stroke="#d3c6ae" strokeWidth="1.2" />
-              ))}
-            </g>
-          ))}
-          <path d="M214 322 V178 A86 86 0 0 1 386 178 V322 Z" fill="url(#tvNiche)" />
-          <path d="M214 178 A86 86 0 0 1 386 178" fill="none" stroke="#efe7d9" strokeWidth="8" />
-          {/* cascade */}
-          <path d="M262 214 Q300 200 338 214 L350 330 Q300 340 250 330 Z" fill="url(#tvStreaks)" />
-          {/* travertine rocks */}
-          <path d="M40 322 Q90 292 140 312 T240 300 T340 306 T450 296 T560 318 V340 H40 Z" fill="#d8ccb5" />
-          <path d="M60 330 Q120 304 180 322 T300 312 T420 318 T540 326" fill="none" stroke="#c4b598" strokeWidth="3" />
-
-          {/* basin */}
-          <ellipse cx={BASIN.cx} cy={BASIN.cy - 4} rx={BASIN.rx + 22} ry={BASIN.ry + 16} fill="#e7ddca" />
-          <ellipse cx={BASIN.cx} cy={BASIN.cy} rx={BASIN.rx} ry={BASIN.ry} fill="url(#tvWater)" />
+          <SceneBack year={toRoman(new Date().getFullYear())} />
+          {/* coins already in the water (this visitor's, kept in localStorage) */}
           <g clipPath="url(#tvWaterClip)">
             {sunk.map((c, i) => (
               <ellipse
@@ -469,22 +424,12 @@ export default function Fountain() {
                 rx="7"
                 ry="3"
                 fill={c.metal === "gold" ? "url(#tvGold)" : c.metal === "silver" ? "url(#tvSilver)" : "url(#tvBronze)"}
-                opacity="0.75"
+                opacity="0.8"
               />
             ))}
-            {/* ambient ripples where the cascade meets the pool */}
-            {[0, 1, 2].map((i) => (
-              <ellipse key={i} cx="300" cy="318" rx="70" ry="14" className="trevi__ambient" style={{ animationDelay: `${i * 0.9}s` } as CSSProperties} />
-            ))}
-            <path d="M80 340 Q160 332 240 342 T400 338 T520 344" className="trevi__shine" />
-            <path d="M120 365 Q200 358 280 366 T440 362" className="trevi__shine trevi__shine--2" />
           </g>
-          {/* front rim */}
-          <path
-            d={`M${BASIN.cx - BASIN.rx - 22} ${BASIN.cy} A${BASIN.rx + 22} ${BASIN.ry + 16} 0 0 0 ${BASIN.cx + BASIN.rx + 22} ${BASIN.cy} V${BASIN.cy + 26} A${BASIN.rx + 22} ${BASIN.ry + 16} 0 0 1 ${BASIN.cx - BASIN.rx - 22} ${BASIN.cy + 26} Z`}
-            fill="url(#tvStone)"
-            stroke="#cdbfa6"
-          />
+          <SceneMiddle />
+          <SceneFront />
 
           {/* splash */}
           {splash && (

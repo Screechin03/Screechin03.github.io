@@ -72,7 +72,7 @@ export default function Manifesto() {
       <span className="mono">Hello, world</span>
       <p ref={ref} className="manifesto__text">{nodes}</p>
       <p className="manifesto__sign reveal">
-        — {profile.firstName} {profile.lastName}, <em>engineer &amp; builder</em>
+        — {profile.firstName} {profile.lastName}, <em>engineer</em>
         <svg viewBox="0 0 220 24" aria-hidden="true"><path d="M2 16 C 40 4, 80 22, 120 12 S 190 6, 218 14" /></svg>
       </p>
       <p className="manifesto__hint mono">Hover the gilded phrases for footnotes</p>
