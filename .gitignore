@@ -1,0 +1,16 @@
+node_modules
+.next
+out
+next-env.d.ts
+*.tsbuildinfo
+.DS_Store
+
+
+# secrets — set these in the hosting dashboard instead
+.env
+.env*.local
+
+# local tooling / working files (not part of the site)
+.claude/
+static-v1/
+Indradeep_Mandal_Resume (2).pdf
